@@ -18,7 +18,7 @@ See [SECURITY.md](docs/SECURITY.md), [UPSTREAM-LICENSE-NOTE.md](UPSTREAM-LICENSE
 
 ## Install on Home Assistant
 
-HACS accepts only public GitHub repositories and can add compatible repositories as custom repositories. This repository uses a manual installation on Citadel so the deployment is pinned to the exact reviewed commit. No HACS update or automatic upstream sync is configured.
+HACS accepts only public GitHub repositories and can add compatible repositories as custom repositories. The Home Assistant deployment uses a manual installation so it can be pinned to the exact reviewed commit. No HACS update or automatic upstream sync is configured.
 
 1. Record the full 40-character reviewed Git commit.
 2. Copy `custom_components/daybetter_services` from that commit into Home Assistant's `custom_components` directory.
