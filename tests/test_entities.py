@@ -6,6 +6,9 @@ from unittest.mock import AsyncMock
 
 from homeassistant.components.light import ColorMode
 
+from custom_components.daybetter_services.api import DayBetterApiError
+from custom_components.daybetter_services.coordinator import DayBetterCoordinator
+
 from custom_components.daybetter_services.light import DayBetterLight
 from custom_components.daybetter_services.sensor import DayBetterSensor
 from custom_components.daybetter_services.switch import DayBetterSwitch
@@ -17,6 +20,9 @@ class FakeCoordinator:
         self.last_update_success = True
         self.api = AsyncMock()
         self.async_request_refresh = AsyncMock()
+
+    async def async_control_device(self, device_name, action, **kwargs):
+        await DayBetterCoordinator.async_control_device(self, device_name, action, **kwargs)
 
     def async_add_listener(self, *args, **kwargs):
         return lambda: None
@@ -50,9 +56,25 @@ class EntityTests(unittest.IsolatedAsyncioTestCase):
         coordinator.api.control_device.assert_awaited_once_with(
             "lamp-name", True, brightness=128, hs_color=None, color_temp_kelvin=None
         )
+        self.assertEqual(coordinator.async_request_refresh.await_count, 1)
         self.assertFalse(light.is_on)
         coordinator.data["devices"][0]["deviceState"] = 1
         self.assertTrue(light.is_on)
+
+    async def test_light_reconciles_after_failed_control_command(self):
+        coordinator = FakeCoordinator({
+            "deviceId": "lamp-id", "deviceName": "lamp-name",
+            "deviceState": 0, "deviceFeatures": [2],
+        })
+        coordinator.api.control_device.side_effect = DayBetterApiError("setting update failed")
+        coordinator.async_request_refresh.side_effect = RuntimeError("poll unavailable")
+        light = DayBetterLight(coordinator, coordinator.data["devices"][0])
+
+        with self.assertRaises(DayBetterApiError) as caught:
+            await light.async_turn_on(brightness=128)
+
+        self.assertEqual(str(caught.exception), "setting update failed")
+        self.assertEqual(coordinator.async_request_refresh.await_count, 1)
 
     async def test_dual_mode_light_tracks_only_unambiguous_polled_color_mode(self):
         coordinator = FakeCoordinator({
@@ -113,9 +135,33 @@ class EntityTests(unittest.IsolatedAsyncioTestCase):
         await switch.async_turn_on()
 
         coordinator.api.control_device.assert_awaited_once_with("switch-name", True)
+        self.assertEqual(coordinator.async_request_refresh.await_count, 1)
         self.assertFalse(switch.is_on)
         coordinator.data["devices"][0]["deviceState"] = 1
         self.assertTrue(switch.is_on)
+
+
+    async def test_switch_reconciles_after_failed_control_command(self):
+        device = {"deviceId": "switch-id", "deviceName": "switch-name", "deviceState": 0}
+        coordinator = FakeCoordinator(device)
+        coordinator.api.control_device.side_effect = DayBetterApiError("switch request failed")
+        switch = DayBetterSwitch(coordinator, device)
+
+        with self.assertRaises(DayBetterApiError):
+            await switch.async_turn_on()
+
+        self.assertEqual(coordinator.async_request_refresh.await_count, 1)
+
+    async def test_switch_off_reconciles_after_failed_control_command(self):
+        device = {"deviceId": "switch-id", "deviceName": "switch-name", "deviceState": 1}
+        coordinator = FakeCoordinator(device)
+        coordinator.api.control_device.side_effect = DayBetterApiError("switch off request failed")
+        switch = DayBetterSwitch(coordinator, device)
+
+        with self.assertRaises(DayBetterApiError):
+            await switch.async_turn_off()
+
+        self.assertEqual(coordinator.async_request_refresh.await_count, 1)
 
 
 if __name__ == "__main__":

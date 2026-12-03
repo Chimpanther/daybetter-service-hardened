@@ -58,9 +58,7 @@ class DayBetterSwitch(CoordinatorEntity[DayBetterCoordinator], SwitchEntity):
         return device_state(device) if device is not None else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.api.control_device(self._device_name, True)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_control_device(self._device_name, True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.api.control_device(self._device_name, False)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_control_device(self._device_name, False)

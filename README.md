@@ -29,7 +29,16 @@ The deployment path, backup identifier and rollback evidence are kept in the pri
 
 ## Testing
 
-Run the assertion-based suite in an isolated environment using the same Home Assistant release as the target with `python -m unittest discover -s tests -v`. The integration itself has no third-party runtime requirements.
+Run the assertion-based suite inside the exact Home Assistant Core image tested on Citadel. The current verified image is `ghcr.io/home-assistant/home-assistant@sha256:313029fcb3acece69f9f3294eb1344c8e1ade8ab93d3b42b03e368994da1b587` (Core 2026.11.3). For a network-isolated, read-only run from the repository root:
+
+```bash
+docker run --rm --network none --read-only --tmpfs /tmp \
+  -v "$PWD:/src:ro" -w /src \
+  ghcr.io/home-assistant/home-assistant@sha256:313029fcb3acece69f9f3294eb1344c8e1ade8ab93d3b42b03e368994da1b587 \
+  python -m unittest discover -s tests -v
+```
+
+The tests use Python's standard `unittest` plus dependencies already shipped in the pinned Home Assistant image. No extra test or runtime requirements are needed.
 
 ## Updates
 

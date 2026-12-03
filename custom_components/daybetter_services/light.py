@@ -170,16 +170,14 @@ class DayBetterLight(CoordinatorEntity[DayBetterCoordinator], LightEntity):
         hs_color = kwargs.get(ATTR_HS_COLOR)
         kelvin = kwargs.get(ATTR_COLOR_TEMP_KELVIN)
         modes = self._attr_supported_color_modes
-        await self.coordinator.api.control_device(
+        await self.coordinator.async_control_device(
             self._device_name,
             True,
             brightness=brightness if ColorMode.BRIGHTNESS in modes or ColorMode.HS in modes or ColorMode.COLOR_TEMP in modes else None,
             hs_color=hs_color if ColorMode.HS in modes else None,
             color_temp_kelvin=kelvin if ColorMode.COLOR_TEMP in modes else None,
         )
-        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the light off and reconcile state from the cloud."""
-        await self.coordinator.api.control_device(self._device_name, False)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_control_device(self._device_name, False)

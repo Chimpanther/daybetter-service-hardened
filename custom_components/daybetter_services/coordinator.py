@@ -55,3 +55,19 @@ class DayBetterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ) from err
         except DayBetterApiError as err:
             raise UpdateFailed("DayBetter polling failed") from err
+
+    async def async_control_device(
+        self, device_name: str, action: bool, **kwargs: Any
+    ) -> None:
+        """Send a control request and refresh confirmed state, even after partial failure."""
+        try:
+            await self.api.control_device(device_name, action, **kwargs)
+        except DayBetterApiError:
+            try:
+                await self.async_request_refresh()
+            except ConfigEntryAuthFailed:
+                raise
+            except Exception:
+                _LOGGER.debug("DayBetter state refresh failed after a control error")
+            raise
+        await self.async_request_refresh()
