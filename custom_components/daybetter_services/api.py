@@ -201,4 +201,183 @@ class DayBetterApi:
                         await asyncio.sleep(_retry_after(response.headers.get("Retry-After"), attempt))
                         continue
                     if status >= 500 and read_only and attempt + 1 < max_attempts:
-                        await async
+                        await asyncio.sleep(_retry_after(None, attempt))
+                        continue
+                    if status == 429:
+                        raise DayBetterRateLimitError(
+                            "DayBetter rate limit persisted after retries",
+                            _retry_after(response.headers.get("Retry-After"), attempt),
+                        )
+                    if status != 200:
+                        raise DayBetterApiError(f"DayBetter returned HTTP {status}")
+                    try:
+                        envelope = await response.json()
+                    except (ValueError, TypeError):
+                        raise DayBetterApiError("DayBetter returned invalid JSON") from None
+            except (asyncio.TimeoutError, ClientError):
+                if read_only and attempt + 1 < max_attempts:
+                    await asyncio.sleep(_retry_after(None, attempt))
+                    continue
+                raise DayBetterApiError("DayBetter request failed or timed out") from None
+
+            auth_error = DayBetterAuthenticationError if authentication_exchange else DayBetterApiError
+            if not isinstance(envelope, dict) or type(envelope.get("code")) is not int:
+                raise auth_error("DayBetter returned an invalid response envelope")
+            if envelope["code"] != 1:
+                raise auth_error("DayBetter rejected the request")
+            if require_data and "data" not in envelope:
+                raise DayBetterApiError("DayBetter response is missing data")
+            return envelope
+
+        raise DayBetterApiError("DayBetter request failed")
+
+    async def fetch_devices(self) -> list[dict[str, Any]]:
+        """Fetch the account's devices."""
+        envelope = await self._post("devices", {}, read_only=True)
+        devices = envelope["data"]
+        if not isinstance(devices, list) or not all(isinstance(item, dict) for item in devices):
+            raise DayBetterApiError("DayBetter returned an invalid device list")
+        return [dict(item) for item in devices]
+
+    async def fetch_pids(self) -> dict[str, Any]:
+        """Fetch PID classifications."""
+        envelope = await self._post("pids", {}, read_only=True)
+        pids = envelope["data"]
+        if not isinstance(pids, dict):
+            raise DayBetterApiError("DayBetter returned invalid device classifications")
+        for kind in ("light", "switch", "sensor"):
+            value = pids.get(kind, "")
+            if not (
+                isinstance(value, str)
+                or isinstance(value, list)
+                and all(isinstance(item, str) for item in value)
+            ):
+                raise DayBetterApiError("DayBetter returned invalid device classifications")
+        return pids
+
+    async def fetch_statuses(self) -> list[dict[str, Any]]:
+        """Fetch current states and sensor readings."""
+        envelope = await self._post("status", {}, read_only=True)
+        statuses = _status_rows(envelope["data"])
+        if not any(_has_sensor_values(row) for row in statuses):
+            for key in ("sensorData", "sensors", "sensor", "thData", "extData"):
+                if key not in envelope:
+                    continue
+                try:
+                    candidates = _status_rows(envelope[key])
+                except DayBetterApiError:
+                    continue
+                if any(_has_sensor_values(row) for row in candidates):
+                    statuses = candidates
+                    break
+        return statuses
+
+    async def fetch_snapshot(self) -> dict[str, Any]:
+        """Fetch devices, categories and status for one coherent coordinator update."""
+        devices = await self.fetch_devices()
+        pids = await self.fetch_pids()
+        statuses = await self.fetch_statuses()
+        return {"devices": merge_devices_and_status(devices, statuses), "pids": pids}
+
+    async def control_device(
+        self,
+        device_name: str,
+        action: bool,
+        *,
+        brightness: int | None = None,
+        hs_color: tuple[float, float] | None = None,
+        color_temp_kelvin: int | None = None,
+    ) -> None:
+        """Control a device without retrying a mutating request."""
+        if not isinstance(device_name, str) or not device_name.strip():
+            raise DayBetterApiError("DayBetter device identity is missing")
+        if type(action) is not bool:
+            raise DayBetterApiError("Invalid DayBetter power state")
+        if brightness is not None and (type(brightness) is not int or not 0 <= brightness <= 255):
+            raise DayBetterApiError("Invalid DayBetter brightness")
+        if color_temp_kelvin is not None and (
+            type(color_temp_kelvin) is not int or not 1000 <= color_temp_kelvin <= 12000
+        ):
+            raise DayBetterApiError("Invalid DayBetter color temperature")
+        if hs_color is not None:
+            if not isinstance(hs_color, tuple) or len(hs_color) != 2:
+                raise DayBetterApiError("Invalid DayBetter color")
+            hue, saturation = hs_color
+            if not isinstance(hue, (int, float)) or not isinstance(saturation, (int, float)):
+                raise DayBetterApiError("Invalid DayBetter color")
+            if not (0 <= hue <= 360 and 0 <= saturation <= 100):
+                raise DayBetterApiError("Invalid DayBetter color")
+
+        settings_requested = action and any(
+            value is not None for value in (brightness, hs_color, color_temp_kelvin)
+        )
+        if settings_requested:
+            await self._post(
+                "control",
+                {"deviceName": device_name, "type": 1, "on": True},
+                read_only=False,
+                require_data=False,
+            )
+        elif not action:
+            await self._post(
+                "control",
+                {"deviceName": device_name, "type": 1, "on": False},
+                read_only=False,
+                require_data=False,
+            )
+            return
+        elif all(value is None for value in (brightness, hs_color, color_temp_kelvin)):
+            await self._post(
+                "control",
+                {"deviceName": device_name, "type": 1, "on": True},
+                read_only=False,
+                require_data=False,
+            )
+            return
+
+        if hs_color is not None:
+            hue, saturation = hs_color
+            payload = {
+                "deviceName": device_name,
+                "type": 3,
+                "hue": float(hue),
+                "saturation": float(saturation) / 100,
+                "brightness": brightness / 255 if brightness is not None else 1.0,
+            }
+            await self._post("control", payload, read_only=False, require_data=False)
+            return
+        if color_temp_kelvin is not None:
+            if brightness is not None:
+                await self._post(
+                    "control",
+                    {"deviceName": device_name, "type": 2, "brightness": brightness},
+                    read_only=False,
+                    require_data=False,
+                )
+            await self._post(
+                "control",
+                {"deviceName": device_name, "type": 4, "kelvin": color_temp_kelvin},
+                read_only=False,
+                require_data=False,
+            )
+            return
+        if brightness is not None:
+            await self._post(
+                "control",
+                {"deviceName": device_name, "type": 2, "brightness": brightness},
+                read_only=False,
+                require_data=False,
+            )
+
+
+def _has_sensor_values(row: dict[str, Any]) -> bool:
+    """Return whether a status row contains a recognized sensor measurement."""
+    keys = ("temp", "temperature", "tempC", "temp_c", "t", "humi", "humidity", "hum", "rh", "h", "battery", "bat", "batteryLevel", "bettery")
+    containers = ("deviceData", "data", "sensorData", "status", "extend", "extra")
+    if any(row.get(key) not in (None, "") for key in keys):
+        return True
+    return any(
+        isinstance(row.get(container), dict)
+        and any(row[container].get(key) not in (None, "") for key in keys)
+        for container in containers
+    )

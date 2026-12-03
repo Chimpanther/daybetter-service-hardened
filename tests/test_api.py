@@ -206,4 +206,66 @@ class DayBetterApiTests(unittest.IsolatedAsyncioTestCase):
         })
 
     async def test_api_error_code_must_be_the_integer_one(self):
- 
+        for code in (None, False, 0, "1", 2):
+            with self.subTest(code=code):
+                api = DayBetterApi(None, "device-credential", session=FakeSession([
+                    FakeResponse(200, {"code": code, "data": []})
+                ]))
+                api._token = TOKEN
+                with self.assertRaises(DayBetterApiError):
+                    await api.fetch_devices()
+
+    def test_status_rows_are_merged_only_with_exact_device_identity(self):
+        devices = [
+            {"deviceId": "id-1", "deviceName": "lamp-one"},
+            {"deviceId": "id-2", "deviceName": "sensor-two", "deviceGroupName": "Living room"},
+        ]
+        statuses = [
+            {"deviceId": "id-1", "deviceState": 1},
+            {"deviceName": "unrelated", "temp": 213},
+        ]
+
+        merged = merge_devices_and_status(devices, statuses)
+
+        self.assertEqual(merged[0]["deviceState"], 1)
+        self.assertNotIn("temp", merged[1])
+        self.assertEqual(merged[1]["deviceGroupName"], "Living room")
+
+    def test_duplicate_names_are_not_used_to_merge_sensor_state(self):
+        devices = [
+            {"deviceId": "id-1", "deviceName": "shared-name"},
+            {"deviceId": "id-2", "deviceName": "shared-name"},
+        ]
+        merged = merge_devices_and_status(devices, [{"deviceName": "shared-name", "temp": 215}])
+
+        self.assertNotIn("temp", merged[0])
+        self.assertNotIn("temp", merged[1])
+
+    def test_conflicting_status_identifiers_cannot_fan_out_across_devices(self):
+        devices = [
+            {"deviceId": "id-1", "deviceName": "lamp-one"},
+            {"deviceId": "id-2", "deviceName": "lamp-two"},
+        ]
+        statuses = [{
+            "deviceId": "id-1", "deviceName": "lamp-two", "deviceState": 1,
+            "brightness": 200,
+        }]
+
+        merged = merge_devices_and_status(devices, statuses)
+
+        self.assertNotIn("deviceState", merged[0])
+        self.assertNotIn("deviceState", merged[1])
+        self.assertNotIn("brightness", merged[0])
+        self.assertNotIn("brightness", merged[1])
+
+    def test_status_mapping_key_is_not_assumed_to_be_a_device_id(self):
+        devices = [{"deviceId": "id-1", "deviceName": "sensor-one"}]
+        statuses = _status_rows({"id-1": {"temp": 215}})
+
+        merged = merge_devices_and_status(devices, statuses)
+
+        self.assertNotIn("temp", merged[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
