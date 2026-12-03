@@ -14,9 +14,9 @@ Entities read state only from the coordinator snapshot. They do not optimistical
 
 ## Provenance and updates
 
-The repository starts from upstream `v1.1.6` / `4225e44cf90e3ed3d494ee91110f3efafb7816d4`. PRs #4 and #7 were reviewed as proposals; neither is blindly cherry-picked. Upstream history and attribution are retained, and `upstream` remains a read-only source remote. The default branch is maintained privately. No upstream update is installed automatically.
+The fork starts from upstream `v1.1.6` / `4225e44cf90e3ed3d494ee91110f3efafb7816d4`. PRs #4 and #7 were reviewed as proposals; neither is blindly cherry-picked. Upstream history and attribution are retained, and `upstream` remains a read-only source remote. Updates are reviewed and installed by exact commit; no upstream update is installed automatically.
 
-The upstream README claims MIT but the referenced `LICENSE` file is missing at the reviewed tag. See [UPSTREAM-LICENSE-NOTE.md](../UPSTREAM-LICENSE-NOTE.md). This repository remains private; public redistribution is not authorized.
+The upstream README claims MIT but the referenced `LICENSE` file is missing at the reviewed tag. See [UPSTREAM-LICENSE-NOTE.md](../UPSTREAM-LICENSE-NOTE.md). No license is asserted or supplied here on the upstream author's behalf; the licensing basis remains unresolved.
 
 ## Reporting
 
