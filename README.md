@@ -1,78 +1,36 @@
-# Daybetter Service for Home Assistant
+# DayBetter Services Hardened
 
-[![hacs][hacs-badge]][hacs-url]
-[![GitHub Release][releases-badge]][releases-url]
+Private Home Assistant integration derived from [THDayBetter/daybetter_service](https://github.com/THDayBetter/daybetter_service). The starting point is upstream tag `v1.1.6` at commit `4225e44cf90e3ed3d494ee91110f3efafb7816d4`; upstream changes are reviewed manually and are never installed automatically.
 
-Custom integration for controlling Daybetter devices in Home Assistant.
+The integration keeps the Home Assistant domain `daybetter_services` for entity compatibility. The custom component directory, manifest domain and HACS metadata use that same value.
 
-## About
+One DayBetter account entry is supported per Home Assistant instance. Home Assistant's config-flow unique ID prevents duplicate entries and duplicated entity IDs.
 
-This custom component allows Home Assistant to communicate with Daybetter devices using the official Daybetter API. It provides control and monitoring capabilities for your Daybetter-compatible smart devices.
+## Security model
 
-## Supported Devices
+- Calls use fixed HTTPS endpoints on `a.dbiot.org`; TLS validation remains enabled and redirects are refused.
+- The app-provided Home Assistant API credential is stored only in the Home Assistant config entry. The bearer token is held in memory and is not written to disk or logs.
+- Read-only polls use explicit timeouts and bounded retries for network errors, HTTP 5xx and HTTP 429. Mutating control requests are never retried automatically.
+- HTTP status, JSON envelope, integer result code, payload shape, device identifiers and sensor values are validated. Errors omit API bodies and credentials.
+- Sensor data is joined to devices only by an unambiguous exact `deviceId` or `deviceName` match. Display and group names are not identity keys.
 
-The following DayBetter device models are supported:
+See [SECURITY.md](docs/SECURITY.md), [UPSTREAM-LICENSE-NOTE.md](UPSTREAM-LICENSE-NOTE.md) and [ROLLBACK.md](docs/ROLLBACK.md).
 
-| | | | |
-|---|---|---|---|
-| P032 | P041 | P042 | P048 |
-| P04F | P051 | P056 | P059 |
-| P05F | P074 | P076 | P079 |
-| P07A | P08B | P033 | P047 |
-| P052 | P075 | P081 | P09C |
-| P093 | P0D0 | | |
+## Install on private Home Assistant
 
-For all supported devices, you can find the **Home Assistant API credential** on the corresponding device's settings page in the **DayBetter APP**. You will need this credential when adding the integration in Home Assistant.
+HACS cannot install a private GitHub repository; its documentation states that private repositories are unsupported. Use the manual method below from a reviewed commit instead. The `hacs.json` file is retained for consistent metadata but does not make this private repository installable through HACS. See [HACS private repository support](https://hacs.dev/docs/faq/private_repositories/).
 
-## Prerequisites
+1. Check out the exact reviewed commit in the private repository.
+2. Copy `custom_components/daybetter_services` into Home Assistant's `/config/custom_components/`.
+3. Restart Home Assistant, then add **DayBetter Services** under **Settings → Devices & services**.
+4. Enter the Home Assistant API credential shown in the DayBetter app into the config flow. Do not place it in YAML, source control, issue reports or chat.
 
-Before installing this integration, you need to:
+For this Citadel deployment the active `/config` bind mount is `/mnt/fast/appdata/homeassistant`. Installation and rollback are recorded in the Mission Control checkpoint.
 
-1. Have a Daybetter account
-2. Register your devices with the Daybetter services
-3. Obtain the Home Assistant API credential from the DayBetter APP (see [Supported Devices](#supported-devices))
+## Testing
 
-## Installation
+Run the assertion-based suite in an isolated environment using the same Home Assistant release as the target with `python -m unittest discover -s tests -v`. The integration itself has no third-party runtime requirements.
 
-### Using HACS (Recommended)
+## Updates
 
-1. Install [HACS](https://hacs.xyz/docs/setup/download/)
-2. Add this repository as a custom repository in HACS
-3. Search for "Daybetter Services" in the Integrations section
-4. Install the integration
-5. Restart Home Assistant
-
-### Manual Installation
-
-1. Download the `custom_components/daybetter_services` folder
-2. Copy it to your Home Assistant's `custom_components` directory
-3. Restart Home Assistant
-
-## Configuration
-
-1. Go to Settings > Devices & Services
-2. Click "Add Integration"
-3. Search for "Daybetter Services"
-4. Enter the **Home Assistant API credential** shown on the device's settings page in the DayBetter APP
-5. Complete the setup process
-
-## History & statistics (Temperature / Humidity / Battery curves)
-
-Temperature, humidity, and battery sensors use `state_class: measurement` and **`force_update`** so Home Assistant’s **Recorder** can store a point on each poll (~5 minutes). History and long‑term statistics appear from the moment the entity first reports a numeric state—there is no retroactive data from the DayBetter cloud inside HA.
-
-Ensure **Recorder** is enabled and you have not excluded `sensor.daybetter_services*` (or the entity) in `configuration.yaml`. If you previously had Recorder/database issues, fix SQLite/recorder first.
-
-## Support
-
-If you encounter any issues or have questions:
-1. Check the [documentation](https://github.com/THDayBetter/daybetter_service/wiki)
-2. Open an [issue](https://github.com/THDayBetter/daybetter_service/issues) on GitHub
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-[hacs-badge]: https://img.shields.io/badge/HACS-Custom-orange.svg
-[hacs-url]: https://github.com/custom-components/hacs
-[releases-badge]: https://img.shields.io/github/release/THDayBetter/daybetter_service.svg
-[releases-url]: https://github.com/THDayBetter/daybetter_service/releases
+Review the upstream source and relevant PRs manually, run the full test and runtime checks, then make a private commit. Install only that exact reviewed commit. There is no auto-update mechanism.
