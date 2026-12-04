@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect account",
+        "description": "Enter the Home Assistant API credential shown in the DayBetter app.",
+        "data": {
+          "api_credential": "Home Assistant API credential"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate",
+        "description": "Enter the current Home Assistant API credential from the DayBetter app.",
+        "data": {
+          "api_credential": "Home Assistant API credential"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The credential was rejected. Check it in the DayBetter app.",
+      "cannot_connect": "Could not validate the credential with DayBetter."
+    },
+    "abort": {
+      "reauth_successful": "DayBetter was reauthenticated.",
+      "reauth_entry_missing": "The DayBetter entry could not be found."
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "domain": "daybetter_services",
+  "name": "DayBetter Services Hardened",
+  "version": "2.0.0",
+  "documentation": "https://github.com/Chimpanther/daybetter-service-hardened",
+  "codeowners": ["@Chimpanther"],
+  "requirements": [],
+  "iot_class": "cloud_polling",
+  "config_flow": true
+}

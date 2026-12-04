@@ -1,3 +1,0 @@
-logger:
-  default: info
-  # 排查问题时可临时打开：custom_components.daybetter_services: debug
