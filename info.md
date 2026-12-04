@@ -1,5 +1,5 @@
 # DayBetter Services Hardened
 
-Public GitHub fork for a hardened Home Assistant integration supporting DayBetter lights, switches and sensors. It uses Home Assistant config entries, a memory-only access token, validated HTTPS requests and coordinated cloud polling.
+Fork of the DayBetter Home Assistant integration for lights, switches and sensors. Credentials go through the normal config flow. The access token stays in memory, and requests go to DayBetter over HTTPS.
 
-HACS accepts only public GitHub repositories and supports compatible custom repositories. Citadel uses manual installation from an exact reviewed commit to keep updates controlled. Configure the DayBetter API credential only through the Home Assistant integration flow.
+To install, copy `custom_components/daybetter_services` into Home Assistant's `custom_components` folder, restart, and add the integration. You can use HACS if you prefer.

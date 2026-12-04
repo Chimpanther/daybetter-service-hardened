@@ -1,7 +1,7 @@
 # Install and rollback
 
-Before installation, determine the active Home Assistant configuration directory from the target's verified bind mount. Create and verify a Home Assistant backup and a separate copy of the existing `custom_components/daybetter_services` directory if present.
+Take a Home Assistant backup first, and keep a copy of any existing `custom_components/daybetter_services` folder.
 
-To roll back, stop Home Assistant, remove only the `custom_components/daybetter_services` directory installed by this project, restore any prior directory from the verified backup if it existed, then start Home Assistant. If the integration was configured, remove its config entry through Home Assistant before removing files when possible. Keep the exact repository commit and backup until startup and unrelated integrations are verified.
+To roll back, stop Home Assistant, remove the `custom_components/daybetter_services` folder this install added, put the old copy back if you had one, and start Home Assistant again. If you already set up the integration, remove that entry in the UI first when you can.
 
-Record the full Git commit, backup identifier, pre-change state and post-change checks in the private deployment checkpoint.
+Keep a note of the git commit you installed and the backup you took until you're sure everything else still works.
